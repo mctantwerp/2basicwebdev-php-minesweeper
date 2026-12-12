@@ -1,100 +1,80 @@
 <?php
-session_start();
+require 'minesweeper.php';
 
-$rows = range('A','J');
-$columns = range(1,10);
+$game = $_SESSION['game'];
+$message = pull('flash');
 
-if(!array_key_exists('is_playing',$_SESSION)){
-    $_SESSION['is_playing'] = true;
-}
-
-if(!array_key_exists('mines',$_SESSION)){
-    //@todo: Make generation of mines random
-    $_SESSION['mines'] = ['E3','F7','H8','J9','B8'];
-}
-if(!array_key_exists('states',$_SESSION)){
-    $_SESSION['states'] = [];
-}
+// Omdraaien of een vlag zetten. Dat bepaalt naar welk script het formulier gaat.
+$mode = ($_GET['mode'] ?? 'reveal') === 'flag' ? 'flag' : 'reveal';
+$action = $mode === 'flag' ? 'flag.php' : 'reveal.php';
+$isPlaying = $game['status'] === 'playing';
 ?>
 <!doctype html>
-<html lang="en">
+<html lang="nl">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport"
-          content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0">
-    <meta http-equiv="X-UA-Compatible" content="ie=edge">
-    <title>MineSweeper</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mijnenveger</title>
     <style>
-        td{
-            width: 50px;
-            height: 50px;
-            background-color: gray;
-            text-align: center;
-        }
-        td.clear {
-            background-color: green;
-        }
-        td.mine {
-            background-color: red;
-        }
-        td.flagged {
-            background-color: orange;
-        }
+        body { font-family: system-ui, sans-serif; margin: 40px; }
+        table { border-collapse: collapse; }
+        td { padding: 0; }
+        td button, td span { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: 1px; border: 0; font: inherit; font-weight: bold; }
+        td button { background: #999; cursor: pointer; }
+        td button:hover { background: #777; }
+        td button:disabled { cursor: default; }
+        .clear { background: #cfe8cf; }
+        .mine { background: #e55; }
+        .flagged { background: #f90; }
+        .mode a { margin-right: 12px; }
+        .mode .active { font-weight: bold; color: inherit; text-decoration: none; }
+        .message { padding: 8px 12px; background: #fde; }
     </style>
 </head>
 <body>
-<h4>MINE-SWEEPER</h4>
-<p><?php if(array_key_exists('feedback',$_SESSION)){ echo $_SESSION['feedback'];} ?></p>
-<table>
-    <?php foreach ($rows as $row): ?>
-        <tr>
-            <?php foreach ($columns as $column): ?>
-                <td id="<?php echo $row.$column; ?>"
-                <?php if(array_key_exists($row.$column,$_SESSION['states'])): ?>
-                    <?php if($_SESSION['states'][$row.$column] === "MINE"): ?>
-                        class="mine"
-                    <?php elseif($_SESSION['states'][$row.$column] === "FLAGGED"): ?>
-                        class="flagged"
-                    <?php else: ?>
-                        class="clear"
-                    <?php endif; ?>
-                <?php endif; ?>
-                >
-                    <?php if(array_key_exists($row.$column,$_SESSION['states']) AND ($_SESSION['states'][$row.$column] !== "MINE") AND ($_SESSION['states'][$row.$column] !== "FLAGGED")){ echo $_SESSION['states'][$row.$column];} ?>
-                </td>
+    <h1>Mijnenveger</h1>
+
+    <?php if ($message): ?>
+        <p class="message"><?= htmlspecialchars($message) ?></p>
+    <?php endif; ?>
+
+    <?php if ($game['status'] === 'lost'): ?>
+        <p><strong>Boem. Game over.</strong></p>
+    <?php elseif ($game['status'] === 'won'): ?>
+        <p><strong>Gewonnen! Alle vakjes zonder mijn zijn omgedraaid.</strong></p>
+    <?php else: ?>
+        <p class="mode">
+            <a href="index.php" class="<?= $mode === 'reveal' ? 'active' : '' ?>">Omdraaien</a>
+            <a href="index.php?mode=flag" class="<?= $mode === 'flag' ? 'active' : '' ?>">Vlag zetten</a>
+            <?= NUMBER_OF_MINES ?> mijnen, <?= count($game['flagged']) ?> vlaggen
+        </p>
+    <?php endif; ?>
+
+    <form action="<?= $action ?>" method="post">
+        <table>
+            <?php foreach (ROWS as $row): ?>
+                <tr>
+                    <?php foreach (COLUMNS as $column): ?>
+                        <?php $cell = $row . $column; ?>
+                        <td>
+                            <?php if (isset($game['revealed'][$cell])): ?>
+                                <span class="clear"><?= $game['revealed'][$cell] ?: '' ?></span>
+                            <?php elseif (!$isPlaying && isMine($cell)): ?>
+                                <span class="mine">*</span>
+                            <?php elseif (isset($game['flagged'][$cell])): ?>
+                                <button class="flagged" name="cell" value="<?= $cell ?>" title="<?= $cell ?>" <?= $isPlaying ? '' : 'disabled' ?>>F</button>
+                            <?php else: ?>
+                                <button name="cell" value="<?= $cell ?>" title="<?= $cell ?>" <?= $isPlaying ? '' : 'disabled' ?>></button>
+                            <?php endif; ?>
+                        </td>
+                    <?php endforeach; ?>
+                </tr>
             <?php endforeach; ?>
-        </tr>
-    <?php endforeach; ?>
-</table>
-<?php if($_SESSION['is_playing']): ?>
-    <form action="reveal.php" method="post">
-        <select name="row">
-            <?php foreach ($rows as $row): ?>
-                <option value="<?php echo $row; ?>" <?php if(array_key_exists('row_revealed',$_SESSION) && $_SESSION['row_revealed'] == $row): ?>selected<?php endif; ?>> <?php echo $row; ?></option>
-            <?php endforeach; ?>
-        </select>
-        <select name="column">
-            <?php foreach ($columns as $column): ?>
-                <option value="<?php echo $column; ?>" <?php if(array_key_exists('column_revealed',$_SESSION) && $_SESSION['column_revealed'] == $row): ?>selected<?php endif; ?>><?php echo $column; ?></option>
-            <?php endforeach; ?>
-        </select>
-        <button>REVEAL!</button>
+        </table>
     </form>
-    <form action="flag.php" method="post">
-        <select name="row">
-            <?php foreach ($rows as $row): ?>
-                <option value="<?php echo $row; ?>"><?php echo $row; ?></option>
-            <?php endforeach; ?>
-        </select>
-        <select name="column">
-            <?php foreach ($columns as $column): ?>
-                <option value="<?php echo $column; ?>"><?php echo $column; ?></option>
-            <?php endforeach; ?>
-        </select>
-        <button>FLAG!</button>
+
+    <form action="reset.php" method="post">
+        <p><button>Nieuw spel</button></p>
     </form>
-<?php else: ?>
-    <a href="reset.php">RESET</a>
-<?php endif; ?>
 </body>
 </html>
