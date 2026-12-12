@@ -1,9 +1,8 @@
 <?php
-session_start();
+require 'minesweeper.php';
 
-foreach (['states','is_playing','row_revealed','column_revealed','feedback'] as $keyToUnset){
-    unset($_SESSION[$keyToUnset]);
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    newGame();
 }
 
-header('Location: index.php');
-die;
+redirect('index.php');

@@ -1,20 +1,17 @@
 <?php
-session_start();
+require 'minesweeper.php';
 
-if(!$_SESSION['is_playing']){
-    header('Location: index.php');
-    die;
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    redirect('index.php?mode=flag');
 }
 
-if(!array_key_exists('row',$_POST) || !array_key_exists('column',$_POST)){
-    //@todo: Flash error to user
-    header('Location: index.php');
-    die;
+$cell = $_POST['cell'] ?? null;
+
+if (!isValidCell($cell)) {
+    flash('Dat vakje bestaat niet.');
+    redirect('index.php?mode=flag');
 }
 
-$coordinate = $_POST['row'].$_POST['column'];
-if(!array_key_exists($coordinate,$_SESSION['states'])){
-    $_SESSION['states'][$coordinate] = 'FLAGGED';
-}
-header('Location: index.php');
-die;
+toggleFlag($cell);
+
+redirect('index.php?mode=flag');
